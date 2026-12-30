@@ -24,44 +24,32 @@ jobs:
 
       - name: Check script syntax
         run: |
-          bash -n scripts/install/install-arch.sh
-          bash -n scripts/install/install-kde.sh
-          bash -n "Start Ultron.sh"
+          bash -n install.sh
           echo "Syntax OK"
 
       - name: Verify expected files exist
         run: |
-          test -f scripts/install/install-arch.sh
-          test -f scripts/install/install-kde.sh
-          test -f "Start Ultron.sh"
+          test -f install.sh
           test -f docs/getting-started/arch-kde.md
           test -f packaging/linux/ultron.desktop
           test -f packaging/arch/PKGBUILD
           echo "All files present"
 
-      - name: Make scripts executable (API commits drop the exec bit)
+      - name: Make install.sh executable
         run: |
-          chmod +x scripts/install/install-arch.sh
-          chmod +x scripts/install/install-kde.sh
-          chmod +x "Start Ultron.sh"
+          chmod +x install.sh
 
-      - name: Verify scripts are executable
+      - name: Verify install.sh is executable
         run: |
-          test -x scripts/install/install-arch.sh
-          test -x scripts/install/install-kde.sh
-          test -x "Start Ultron.sh"
-          echo "Executable bits OK"
+          test -x install.sh
+          echo "Executable bit OK"
 
-      - name: Dry-run install-kde.sh (file placement)
-        run: |
-          bash scripts/install/install-kde.sh
-          test -f "$HOME/.local/share/applications/ultron.desktop"
-          echo "install-kde.sh OK"
-
-      - name: Run one-shot install.sh (system packages + KDE integration)
+      - name: Run install.sh (system packages + KDE integration + systemd service)
         env:
           CI: "1"
           SKIP_OFFICIAL_INSTALLER: "1"
         run: |
-          bash scripts/install/install.sh --yes --skip-official
+          bash install.sh --yes --skip-official
           echo "install.sh ran"
+          test -f "$HOME/.config/systemd/user/ultron.service"
+          echo "systemd service file created"
