@@ -2,6 +2,8 @@
 
 Arch Linux / CachyOS KDE Plasma support files for OpenUltron.
 
+> **Note:** This project is partially vibecoded. It is tested on Arch Linux and CachyOS only. You should not expect a guaranteed install on distros outside of Arch Linux or Arch-based distros.
+
 ## What this repo contains
 
 - `install.sh` — one-shot installer for Arch Linux / CachyOS with KDE Plasma
@@ -86,6 +88,10 @@ ultron-uninstall
 ```
 
 Or remove `~/.openjarvis` manually.
+
+## Contributing
+
+Contributions are welcome and appreciated. If you find a bug or want to improve the install process, please open an issue or pull request on GitHub.
 
 ## License
 
