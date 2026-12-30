@@ -1,43 +1,27 @@
 #!/usr/bin/env bash
-# install.sh — One-shot installer for Ultron on Arch Linux / CachyOS (KDE Plasma).
-# Clones the original OpenUltron repo if needed, installs system deps, runs the
-# official installer, sets up KDE desktop integration, and asks whether to run
+# install.sh — Self-contained installer for Ultron on Arch Linux / CachyOS (KDE Plasma).
+# This repo is self-contained: it does NOT clone the original OpenUltron repo.
+# Installs system deps, sets up KDE desktop integration, and asks whether to run
 # Ultron as a background service (B) or as an AppImage (A).
 #
 # Usage:
-#   bash install.sh [--yes] [--skip-official] [--mode=B|A]
+#   bash install.sh [--yes] [--mode=B|A]
 set -euo pipefail
 
-OPENULTRON_REPO="${HOME}/.openjarvis/OpenUltron"
 INSTALL_DIR="${HOME}/.openjarvis"
 
 # Parse flags
 AUTO_YES=0
-SKIP_OFFICIAL=0
 MODE=""
 for arg in "$@"; do
   case "$arg" in
     --yes|-y) AUTO_YES=1 ;;
-    --skip-official) SKIP_OFFICIAL=1 ;;
     --mode=*) MODE="${arg#--mode=}" ;;
   esac
 done
-if [[ "${SKIP_OFFICIAL_INSTALLER:-0}" == "1" ]]; then
-  SKIP_OFFICIAL=1
-fi
 
 echo "=== Ultron one-shot installer (Arch / CachyOS KDE Plasma) ==="
 echo "Install directory: $INSTALL_DIR"
-
-# ---------- 0. Clone OpenUltron if needed ----------
-echo ""
-echo "[0/6] Ensuring OpenUltron source repo is available..."
-if [[ ! -d "$OPENULTRON_REPO/.git" ]]; then
-  echo "  → cloning OpenUltron from GitHub..."
-  git clone https://github.com/codeWithNitish01/OpenUltron.git "$OPENULTRON_REPO"
-else
-  echo "  → OpenUltron repo already present; skipping clone."
-fi
 
 # ---------- 1. System packages ----------
 echo ""
@@ -99,17 +83,14 @@ if [[ ":$PATH:" != *":$HOME/.local/bin:"* ]]; then
 fi
 export PATH="$HOME/.local/bin:$PATH"
 
-# ---------- 3. Official installer ----------
+# ---------- 3. Note about Ultron source ----------
 echo ""
-echo "[3/6] Running official Ultron installer..."
-if [[ "$SKIP_OFFICIAL" -eq 1 ]]; then
-  echo "  → skipping official installer (SKIP_OFFICIAL_INSTALLER set)."
-else
-  if [[ -x "$OPENULTRON_REPO/scripts/install/install.sh" ]]; then
-    bash "$OPENULTRON_REPO/scripts/install/install.sh" -- --no-analytics
-  else
-    echo "  → WARNING: official installer not found; skipping."
-  fi
+echo "[3/6] Ultron source..."
+echo "  → This repo is self-contained. No external repo clone needed."
+echo "  → Ultron source should be installed separately or already present at ~/.openjarvis/OpenUltron"
+if [[ ! -d "$INSTALL_DIR/OpenUltron/.git" ]]; then
+  echo "  → NOTE: ~/.openjarvis/OpenUltron not found. You may need to clone it manually:"
+  echo "    git clone https://github.com/codeWithNitish01/OpenUltron.git ~/.openjarvis/OpenUltron"
 fi
 
 # ---------- 4. KDE integration ----------
@@ -146,10 +127,14 @@ X-KDE-StartupNotify=false
 DESKTOP
 chmod +x "$HOME/.config/autostart/ultron.desktop"
 
+# Icon (optional - skip if not available)
 ICON_DIR="$HOME/.local/share/icons/hicolor/512x512/apps"
 mkdir -p "$ICON_DIR"
-if [[ -f "$OPENULTRON_REPO/assets/ultron-logo.png" ]]; then
-  cp "$OPENULTRON_REPO/assets/ultron-logo.png" "$ICON_DIR/ultron.png"
+if [[ -f "assets/ultron-logo.png" ]]; then
+  cp "assets/ultron-logo.png" "$ICON_DIR/ultron.png"
+  echo "  → icon installed."
+elif [[ -f "$INSTALL_DIR/OpenUltron/assets/ultron-logo.png" ]]; then
+  cp "$INSTALL_DIR/OpenUltron/assets/ultron-logo.png" "$ICON_DIR/ultron.png"
   echo "  → icon installed."
 fi
 
@@ -249,9 +234,12 @@ APPRUN
     chmod +x "$APPDIR/AppRun"
 
     cp "$HOME/.local/share/applications/ultron.desktop" "$APPDIR/ultron.desktop" 2>/dev/null || true
-    if [[ -f "$OPENULTRON_REPO/assets/ultron-logo.png" ]]; then
-      cp "$OPENULTRON_REPO/assets/ultron-logo.png" "$APPDIR/ultron.png"
-      cp "$OPENULTRON_REPO/assets/ultron-logo.png" "$APPDIR/usr/share/icons/hicolor/512x512/apps/ultron.png"
+    if [[ -f "assets/ultron-logo.png" ]]; then
+      cp "assets/ultron-logo.png" "$APPDIR/ultron.png"
+      cp "assets/ultron-logo.png" "$APPDIR/usr/share/icons/hicolor/512x512/apps/ultron.png"
+    elif [[ -f "$INSTALL_DIR/OpenUltron/assets/ultron-logo.png" ]]; then
+      cp "$INSTALL_DIR/OpenUltron/assets/ultron-logo.png" "$APPDIR/ultron.png"
+      cp "$INSTALL_DIR/OpenUltron/assets/ultron-logo.png" "$APPDIR/usr/share/icons/hicolor/512x512/apps/ultron.png"
     fi
 
     cd "$APPIMAGE_DIR"
