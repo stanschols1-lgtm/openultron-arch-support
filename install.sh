@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # install.sh — One-shot installer for Ultron on Arch Linux / CachyOS (KDE Plasma).
 # Clones the original OpenUltron repo if needed, installs system deps, runs the
-# official installer, sets up KDE desktop integration, and registers Ultron as a
-# background systemd user service.
+# official installer, sets up KDE desktop integration, and asks whether to run
+# Ultron as a background service (B) or as an AppImage (A).
 #
 # Usage:
-#   bash install.sh [--yes] [--skip-official]
+#   bash install.sh [--yes] [--skip-official] [--mode=B|A]
 set -euo pipefail
 
 OPENULTRON_REPO="${HOME}/.openjarvis/OpenUltron"
@@ -14,10 +14,12 @@ INSTALL_DIR="${HOME}/.openjarvis"
 # Parse flags
 AUTO_YES=0
 SKIP_OFFICIAL=0
+MODE=""
 for arg in "$@"; do
   case "$arg" in
     --yes|-y) AUTO_YES=1 ;;
     --skip-official) SKIP_OFFICIAL=1 ;;
+    --mode=*) MODE="${arg#--mode=}" ;;
   esac
 done
 if [[ "${SKIP_OFFICIAL_INSTALLER:-0}" == "1" ]]; then
@@ -153,13 +155,30 @@ fi
 
 echo "  → KDE integration done."
 
-# ---------- 5. Systemd user service ----------
+# ---------- 5. Choose mode: Background service (B) or AppImage (A) ----------
 echo ""
-echo "[5/6] Creating systemd user service for Ultron..."
+echo "[5/6] Choose how to run Ultron:"
+echo "  B) Background service (systemd user service)"
+echo "  A) AppImage (portable executable)"
+echo ""
 
-SERVICE_DIR="$HOME/.config/systemd/user"
-mkdir -p "$SERVICE_DIR"
-cat > "$SERVICE_DIR/ultron.service" <<'SERVICE'
+if [[ -n "$MODE" ]]; then
+  choice="$MODE"
+elif [[ "$AUTO_YES" -eq 1 ]] || [[ ! -t 0 ]]; then
+  choice="B"
+  echo "  → non-interactive: defaulting to Background service (B)."
+else
+  read -rp "Enter B or A: " choice
+fi
+
+choice=$(echo "$choice" | tr '[:lower:]' '[:upper:]')
+
+if [[ "$choice" == "B" ]]; then
+  echo ""
+  echo "  → Setting up background service (systemd)..."
+  SERVICE_DIR="$HOME/.config/systemd/user"
+  mkdir -p "$SERVICE_DIR"
+  cat > "$SERVICE_DIR/ultron.service" <<'SERVICE'
 [Unit]
 Description=Ultron personal AI assistant
 After=graphical-session.target
@@ -176,24 +195,108 @@ Environment=GDK_BACKEND=x11
 WantedBy=default.target
 SERVICE
 
-if command -v systemctl >/dev/null 2>&1; then
-  systemctl --user daemon-reload 2>/dev/null || true
-  systemctl --user enable ultron.service 2>/dev/null || true
-  echo "  → systemd user service 'ultron' created and enabled."
+  if command -v systemctl >/dev/null 2>&1; then
+    systemctl --user daemon-reload 2>/dev/null || true
+    systemctl --user enable ultron.service 2>/dev/null || true
+    echo "  → systemd user service 'ultron' created and enabled."
+  else
+    echo "  → systemctl not found; skipping service registration."
+  fi
+
+  echo ""
+  echo "  To start the service now, run:"
+  echo "    systemctl --user start ultron"
+  echo ""
+  echo "  Or reboot your system and it will start automatically."
+
+elif [[ "$choice" == "A" ]]; then
+  echo ""
+  echo "  → Building AppImage..."
+  APPIMAGE_DIR="$INSTALL_DIR/AppImage"
+  mkdir -p "$APPIMAGE_DIR"
+
+  if ! command -v appimagetool >/dev/null 2>&1; then
+    echo "  → appimagetool not found. Downloading..."
+    curl -fsSL -o /tmp/appimagetool "https://github.com/AppImage/AppImageKit/releases/download/continuous/appimagetool-x86_64.AppImage" 2>/dev/null || true
+    if [[ -f /tmp/appimagetool ]]; then
+      chmod +x /tmp/appimagetool
+      APPIMAGETOOL="/tmp/appimagetool"
+    else
+      echo "  → WARNING: could not download appimagetool. Skipping AppImage build."
+      APPIMAGETOOL=""
+    fi
+  else
+    APPIMAGETOOL="appimagetool"
+  fi
+
+  if [[ -n "$APPIMAGETOOL" ]]; then
+    APPDIR="$APPIMAGE_DIR/Ultron.AppDir"
+    rm -rf "$APPDIR"
+    mkdir -p "$APPDIR/usr/bin"
+    mkdir -p "$APPDIR/usr/share/applications"
+    mkdir -p "$APPDIR/usr/share/icons/hicolor/512x512/apps"
+
+    if [[ -d "$INSTALL_DIR/.venv" ]]; then
+      cp -r "$INSTALL_DIR/.venv" "$APPDIR/usr/venv" 2>/dev/null || true
+    fi
+
+    cat > "$APPDIR/AppRun" <<'APPRUN'
+#!/usr/bin/env bash
+HERE="$(dirname "$(readlink -f "${0}")")"
+export PATH="$HERE/usr/venv/bin:$PATH"
+exec "$HERE/usr/venv/bin/python" -m ultron.ultron_desktop "$@"
+APPRUN
+    chmod +x "$APPDIR/AppRun"
+
+    cp "$HOME/.local/share/applications/ultron.desktop" "$APPDIR/ultron.desktop" 2>/dev/null || true
+    if [[ -f "$OPENULTRON_REPO/assets/ultron-logo.png" ]]; then
+      cp "$OPENULTRON_REPO/assets/ultron-logo.png" "$APPDIR/ultron.png"
+      cp "$OPENULTRON_REPO/assets/ultron-logo.png" "$APPDIR/usr/share/icons/hicolor/512x512/apps/ultron.png"
+    fi
+
+    cd "$APPIMAGE_DIR"
+    ARCH=x86_64 $APPIMAGETOOL "$APPDIR" "$APPIMAGE_DIR/Ultron-x86_64.AppImage" 2>/dev/null || \
+      echo "  → AppImage build failed (appimagetool may need FUSE)."
+
+    if [[ -f "$APPIMAGE_DIR/Ultron-x86_64.AppImage" ]]; then
+      chmod +x "$APPIMAGE_DIR/Ultron-x86_64.AppImage"
+      echo "  → AppImage created at: $APPIMAGE_DIR/Ultron-x86_64.AppImage"
+      echo ""
+      echo "  To run: $APPIMAGE_DIR/Ultron-x86_64.AppImage"
+    else
+      echo "  → AppImage could not be created. You can run Ultron directly:"
+      echo "    $INSTALL_DIR/.venv/bin/python -m ultron.ultron_desktop"
+    fi
+  fi
 else
-  echo "  → systemctl not found; skipping service registration."
+  echo "  → Invalid choice '$choice'. Defaulting to background service."
+  SERVICE_DIR="$HOME/.config/systemd/user"
+  mkdir -p "$SERVICE_DIR"
+  cat > "$SERVICE_DIR/ultron.service" <<'SERVICE'
+[Unit]
+Description=Ultron personal AI assistant
+After=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=%h/.openjarvis/.venv/bin/python -m ultron.ultron_desktop
+Restart=on-failure
+RestartSec=5
+Environment=DISPLAY=:0
+Environment=GDK_BACKEND=x11
+
+[Install]
+WantedBy=default.target
+SERVICE
+  if command -v systemctl >/dev/null 2>&1; then
+    systemctl --user daemon-reload 2>/dev/null || true
+    systemctl --user enable ultron.service 2>/dev/null || true
+  fi
 fi
 
 # ---------- 6. Done ----------
 echo ""
 echo "[6/6] All done!"
-echo ""
-echo "Ultron is now installed as a background service."
-echo ""
-echo "To start the service now, run:"
-echo "  systemctl --user start ultron"
-echo ""
-echo "Or reboot your system and it will start automatically."
 echo ""
 echo "KDE-specific notes:"
 echo "  - Tray icon uses AppIndicator (libayatana-appindicator)."
