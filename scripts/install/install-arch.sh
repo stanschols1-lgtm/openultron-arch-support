@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # install-arch.sh — Install Ultron on Arch Linux / CachyOS (including KDE Plasma).
-# Run as your regular user (not root). This script installs system deps, then calls
-# the main install.sh script (curl-pipe-bash) after ensuring uv, git, and node are on PATH.
+# Run as your regular user (not root). This script clones the original OpenUltron
+# repo, installs system deps, then runs the official installer.
 #
 # What this adds:
+#   - Clones OpenUltron from GitHub into ~/.openjarvis/OpenUltron (if not present)
 #   - pacman install: base-devel, python, nodejs, npm, portaudio, libayatana-appindicator,
 #     espeak-ng, libnotify (for notify-send), kde-cli-tools (for autostart), xorg-xwayland
 #   - Ensures ~/.local/bin is in PATH for the `ultron` CLI
@@ -11,8 +12,7 @@
 #   - Sets GDK_BACKEND=x11 for Wayland sessions so the Tk orb works
 #
 # Usage:
-#   curl -fsSL https://raw.githubusercontent.com/codeWithNitish01/OpenUltron/main/scripts/install/install.sh | bash
-# OR run this script first then the main installer.
+#   bash scripts/install/install.sh [--yes] [--skip-official]
 #
 # Prereqs: internet access, a modern shell (bash), and the ability to run AUR helpers
 # (or enable multilib).
@@ -39,11 +39,20 @@ VENV_DIR="${INSTALL_DIR}/.venv"
 CONFIG_DIR="${INSTALL_DIR}/.config"
 STATE_DIR="${INSTALL_DIR}/.state"
 SCRIPTS_DIR="${INSTALL_DIR}/.scripts"
+OPENULTRON_REPO="${INSTALL_DIR}/OpenUltron"
 
 echo "=== Ultron Arch Linux / CachyOS KDE Plasma installer ==="
 echo "Install directory: ${INSTALL_DIR}"
 
-# ---------- 1. System package installation ----------
+echo ""
+echo "[0/5] Ensuring OpenUltron source repo is available..."
+if [[ ! -d "$OPENULTRON_REPO/.git" ]]; then
+  echo "  → cloning OpenUltron from GitHub..."
+  git clone https://github.com/codeWithNitish01/OpenUltron.git "$OPENULTRON_REPO"
+else
+  echo "  → OpenUltron repo already present at $OPENULTRON_REPO; skipping clone."
+fi
+
 echo ""
 echo "[1/5] Installing system packages via pacman..."
 
@@ -109,21 +118,19 @@ fi
 
 # ---------- 3. Run the official Ultron installer ----------
 echo ""
-echo "[3/5] Running official Ultron installer (ultron install.sh)..."
-# Download and pipe to bash; we pass --no-bg-orchestrator optional flag if desired.
-# The official installer will handle uv, repo clone, venv, ollama, model pull, config.
-# We just need to make sure uv is on PATH before this step.
-
-# Export PATH so the downstream installer sees our ~/.local/bin
+echo "[3/5] Running official Ultron installer..."
+# We'll skip analytics consent to keep things simple; user can opt in later.
 export PATH="$USER_HOME/.local/bin:$PATH"
 
-# Download the official installer (as per upstream) and run it.
-# We'll skip analytics consent to keep things simple; user can opt in later.
 if [[ "$SKIP_OFFICIAL" -eq 1 ]]; then
   echo "Skipping official Ultron installer (SKIP_OFFICIAL_INSTALLER set)."
 else
-  echo "Downloading official Ultron installer..."
-  curl -fsSL https://raw.githubusercontent.com/codeWithNitish01/OpenUltron/main/scripts/install/install.sh | bash -- --no-analytics
+  if [[ -x "$OPENULTRON_REPO/scripts/install/install.sh" ]]; then
+    echo "Running official installer from $OPENULTRON_REPO..."
+    bash "$OPENULTRON_REPO/scripts/install/install.sh" -- --no-analytics
+  else
+    echo "WARNING: official installer not found in cloned repo; skipping."
+  fi
 fi
 
 # ---------- 4. Post-install: KDE autostart and session tweaks ----------
@@ -159,7 +166,7 @@ echo "[5/5] All done!"
 echo ""
 echo "Next steps:"
 echo "  1. Open a new terminal (or run: source ~/.bashrc)"
-echo "  2. Run: ultron  (or: ./Start Ultron.sh)"
+echo "  2. Run: ultron  (or: ./Start Ultron.sh from $OPENULTRON_REPO)"
 echo "  3. Follow the on-screen setup questions (AI key / Ollama model)."
 echo ""
 echo "KDE-specific notes:"
