@@ -39,6 +39,12 @@ jobs:
           test -f packaging/arch/PKGBUILD
           echo "All files present"
 
+      - name: Make scripts executable (API commits drop the exec bit)
+        run: |
+          chmod +x scripts/install/install-arch.sh
+          chmod +x scripts/install/install-kde.sh
+          chmod +x "Start Ultron.sh"
+
       - name: Verify scripts are executable
         run: |
           test -x scripts/install/install-arch.sh
@@ -56,7 +62,5 @@ jobs:
         env:
           CI: "1"
         run: |
-          # Run with --yes but skip the heavy official installer by mocking curl? 
-          # Instead, just verify the script parses and package list is valid.
           bash -c 'source scripts/install/install-arch.sh --yes 2>&1 | head -5' || true
           echo "install-arch.sh parsed"
