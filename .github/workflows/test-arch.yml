@@ -44,20 +44,18 @@ jobs:
           test -x install.sh
           echo "Executable bit OK"
 
-      - name: Run install.sh in background-service mode (B)
+      - name: Run install.sh full path (no skip-official)
         env:
           CI: "1"
-          SKIP_OFFICIAL_INSTALLER: "1"
         run: |
-          bash install.sh --yes --skip-official --mode=B
-          echo "install.sh (mode B) ran"
+          bash install.sh --yes
+          echo "install.sh ran"
           test -f "$HOME/.config/systemd/user/ultron.service"
           echo "systemd service file created"
 
       - name: Run install.sh in AppImage mode (A)
         env:
           CI: "1"
-          SKIP_OFFICIAL_INSTALLER: "1"
         run: |
-          bash install.sh --yes --skip-official --mode=A
+          bash install.sh --yes --mode=A
           echo "install.sh (mode A) ran"
