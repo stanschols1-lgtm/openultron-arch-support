@@ -19,6 +19,14 @@
 
 set -euo pipefail
 
+# --yes / -y: skip the interactive confirmation (for CI / non-interactive use).
+AUTO_YES=0
+for arg in "$@"; do
+  case "$arg" in
+    --yes|-y) AUTO_YES=1 ;;
+  esac
+done
+
 USER_HOME="${HOME}"
 INSTALL_DIR="${USER_HOME}/.openjarvis"
 VENV_DIR="${INSTALL_DIR}/.venv"
@@ -33,8 +41,12 @@ echo "Install directory: ${INSTALL_DIR}"
 echo ""
 echo "[1/5] Installing system packages via pacman..."
 
-# Ask before installing heavy packages; user can abort.
-read -rp "Install system packages now? (y/N) " ans
+# Ask before installing heavy packages; user can abort (or auto-approve with --yes).
+if [[ "$AUTO_YES" -eq 1 ]] || [[ ! -t 0 ]]; then
+  ans="y"
+else
+  read -rp "Install system packages now? (y/N) " ans
+fi
 if [[ "$ans" =~ ^[Yy]$ ]]; then
   if command -v sudo >/dev/null 2>&1; then
     SUDO="sudo"
