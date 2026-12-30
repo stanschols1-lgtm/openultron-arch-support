@@ -1,0 +1,12 @@
+[package]
+name = "ultron-installer"
+version = "0.1.0"
+edition = "2021"
+description = "Experimental Rust-based installer for Ultron on Arch Linux / CachyOS (KDE Plasma)"
+
+[[bin]]
+name = "ultron-installer"
+path = "src/main.rs"
+
+[dependencies]
+# No external dependencies needed - uses std only
