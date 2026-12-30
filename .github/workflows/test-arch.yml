@@ -58,9 +58,10 @@ jobs:
           test -f "$HOME/.local/share/applications/ultron.desktop"
           echo "install-kde.sh OK"
 
-      - name: Dry-run install-arch.sh (package list only, no full install)
+      - name: Run install-arch.sh with system packages (skip official installer)
         env:
           CI: "1"
+          SKIP_OFFICIAL_INSTALLER: "1"
         run: |
-          bash -c 'source scripts/install/install-arch.sh --yes 2>&1 | head -5' || true
-          echo "install-arch.sh parsed"
+          bash scripts/install/install-arch.sh --yes --skip-official
+          echo "install-arch.sh ran"

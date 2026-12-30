@@ -20,12 +20,18 @@
 set -euo pipefail
 
 # --yes / -y: skip the interactive confirmation (for CI / non-interactive use).
+# SKIP_OFFICIAL_INSTALLER=1 (or --skip-official): skip downloading the heavy official installer.
 AUTO_YES=0
+SKIP_OFFICIAL=0
 for arg in "$@"; do
   case "$arg" in
     --yes|-y) AUTO_YES=1 ;;
+    --skip-official) SKIP_OFFICIAL=1 ;;
   esac
 done
+if [[ "${SKIP_OFFICIAL_INSTALLER:-0}" == "1" ]]; then
+  SKIP_OFFICIAL=1
+fi
 
 USER_HOME="${HOME}"
 INSTALL_DIR="${USER_HOME}/.openjarvis"
@@ -113,8 +119,12 @@ export PATH="$USER_HOME/.local/bin:$PATH"
 
 # Download the official installer (as per upstream) and run it.
 # We'll skip analytics consent to keep things simple; user can opt in later.
-echo "Downloading official Ultron installer..."
-curl -fsSL https://raw.githubusercontent.com/codeWithNitish01/OpenUltron/main/scripts/install/install.sh | bash -- --no-analytics
+if [[ "$SKIP_OFFICIAL" -eq 1 ]]; then
+  echo "Skipping official Ultron installer (SKIP_OFFICIAL_INSTALLER set)."
+else
+  echo "Downloading official Ultron installer..."
+  curl -fsSL https://raw.githubusercontent.com/codeWithNitish01/OpenUltron/main/scripts/install/install.sh | bash -- --no-analytics
+fi
 
 # ---------- 4. Post-install: KDE autostart and session tweaks ----------
 echo ""
