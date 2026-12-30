@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Ultron
+Comment=Personal AI assistant (tray, orb, voice)
+Icon=ultron
+Exec=ultron
+Terminal=false
+Categories=Utility;AudioVideo;
+StartupNotify=false
+X-KDE-autostart-after=panel

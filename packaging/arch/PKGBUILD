@@ -1,0 +1,58 @@
+# Maintainer: OpenUltron contributors
+# PKGBUILD for OpenUltron on Arch Linux / CachyOS (KDE Plasma)
+# Build with: makepkg -si  (or use the install scripts)
+
+pkgname=openultron
+pkgver=1.0.0
+pkgrel=1
+pkgdesc="Personal AI assistant for Windows/Linux (voice, tray, orb)"
+arch=('x86_64' 'aarch64')
+url="https://github.com/codeWithNitish01/OpenUltron"
+license=('Apache-2.0')
+depends=(
+  'python>=3.11'
+  'nodejs>=22'
+  'npm'
+  'portaudio'
+  'libnotify'
+  'espeak-ng'
+  'libayatana-appindicator'
+  'xorg-xwayland'
+  'kde-cli-tools'
+  'git'
+  'curl'
+)
+makedepends=('uv' 'base-devel')
+optdepends=(
+  'ollama: local LLM fallback'
+  'chromium: HUD window browser'
+  'firefox: HUD window browser (fallback)'
+)
+source=("git+https://github.com/codeWithNitish01/OpenUltron.git")
+sha256sums=('SKIP')
+
+build() {
+  cd OpenUltron
+  # Install Python deps with uv
+  uv sync --extra desktop --extra voice --extra ultron-desktop --extra browser
+  # Build frontend
+  cd frontend
+  npm install
+  npm run build
+  cd ..
+}
+
+package() {
+  cd OpenUltron
+  # Install to /opt/openultron
+  install -d "$pkgdir/opt/openultron"
+  cp -r . "$pkgdir/opt/openultron/"
+  # Wrapper script
+  install -Dm755 "Start Ultron.sh" "$pkgdir/usr/bin/openultron"
+  # Desktop entry
+  install -Dm644 packaging/linux/ultron.desktop "$pkgdir/usr/share/applications/openultron.desktop"
+  # Icon
+  install -Dm644 assets/ultron-logo.png "$pkgdir/usr/share/icons/hicolor/512x512/apps/ultron.png"
+  # Autostart entry (optional, user can enable)
+  install -Dm644 packaging/linux/ultron.desktop "$pkgdir/etc/xdg/autostart/openultron.desktop"
+}
