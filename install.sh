@@ -25,7 +25,7 @@ echo "Install directory: $INSTALL_DIR"
 
 # ---------- 1. System packages ----------
 echo ""
-echo "[1/6] Installing system packages via pacman..."
+echo "[1/7] Installing system packages via pacman..."
 if [[ "$AUTO_YES" -eq 1 ]] || [[ ! -t 0 ]]; then
   ans="y"
 else
@@ -75,7 +75,7 @@ fi
 
 # ---------- 2. PATH ----------
 echo ""
-echo "[2/6] Ensuring PATH and local bin..."
+echo "[2/7] Ensuring PATH and local bin..."
 mkdir -p "$HOME/.local/bin"
 if [[ ":$PATH:" != *":$HOME/.local/bin:"* ]]; then
   echo 'export PATH="$HOME/.local/bin:$PATH"' >> "$HOME/.bashrc"
@@ -85,7 +85,7 @@ export PATH="$HOME/.local/bin:$PATH"
 
 # ---------- 3. Note about Ultron source ----------
 echo ""
-echo "[3/6] Ultron source..."
+echo "[3/7] Ultron source..."
 echo "  → This repo is self-contained. No external repo clone needed."
 echo "  → Ultron source should be installed separately or already present at ~/.openjarvis/OpenUltron"
 if [[ ! -d "$INSTALL_DIR/OpenUltron/.git" ]]; then
@@ -93,9 +93,62 @@ if [[ ! -d "$INSTALL_DIR/OpenUltron/.git" ]]; then
   echo "    git clone https://github.com/codeWithNitish01/OpenUltron.git ~/.openjarvis/OpenUltron"
 fi
 
-# ---------- 4. KDE integration ----------
+# ---------- 4 (new). API key configuration ----------
 echo ""
-echo "[4/6] Setting up KDE Plasma desktop integration..."
+echo "[4/7] API key configuration (optional)..."
+KEYS_FILE="$INSTALL_DIR/cloud-keys.env"
+mkdir -p "$INSTALL_DIR"
+if [[ "$AUTO_YES" -eq 1 ]] || [[ ! -t 0 ]]; then
+  echo "  → non-interactive: skipping API key prompts."
+  echo "  → You can add keys later to $KEYS_FILE"
+else
+  echo "  → Configure API keys for cloud AI providers (press Enter to skip any)."
+  echo ""
+  declare -A KEYS
+  KEYS[NVIDIA_API_KEY]="NVIDIA (NIM) API key"
+  KEYS[OPENAI_API_KEY]="OpenAI API key"
+  KEYS[ANTHROPIC_API_KEY]="Anthropic API key"
+  KEYS[GEMINI_API_KEY]="Google Gemini API key"
+  KEYS[OPENROUTER_API_KEY]="OpenRouter API key"
+  KEYS[MINIMAX_API_KEY]="MiniMax API key"
+  KEYS[ATLASCLOUD_API_KEY]="Atlas Cloud API key"
+
+  # Load existing keys if file exists
+  if [[ -f "$KEYS_FILE" ]]; then
+    source "$KEYS_FILE" 2>/dev/null || true
+  fi
+
+  for key in "${!KEYS[@]}"; do
+    desc="${KEYS[$key]}"
+    current="${!key:-}"
+    if [[ -n "$current" ]]; then
+      echo "  $desc: [already set]"
+    else
+      read -rp "  $desc (or Enter to skip): " val
+      if [[ -n "$val" ]]; then
+        KEYS[$key]="$val"
+      else
+        unset KEYS[$key]
+      fi
+    fi
+  done
+
+  # Write keys to file
+  echo "# Ultron cloud API keys" > "$KEYS_FILE"
+  for key in "${!KEYS[@]}"; do
+    if [[ -n "${KEYS[$key]:-}" ]] && [[ "${KEYS[$key]}" != "${KEYS[$key]//=/}" ]]; then
+      : # skip if value contains = (shouldn't happen)
+    fi
+    if [[ -n "${KEYS[$key]:-}" ]]; then
+      echo "$key=${KEYS[$key]}" >> "$KEYS_FILE"
+    fi
+  done
+  echo "  → API keys saved to $KEYS_FILE"
+fi
+
+# ---------- 5. KDE integration ----------
+echo ""
+echo "[5/7] Setting up KDE Plasma desktop integration..."
 
 mkdir -p "$HOME/.local/share/applications"
 cat > "$HOME/.local/share/applications/ultron.desktop" <<'DESKTOP'
@@ -140,9 +193,9 @@ fi
 
 echo "  → KDE integration done."
 
-# ---------- 5. Choose mode: Background service (B) or AppImage (A) ----------
+# ---------- 6. Choose mode: Background service (B) or AppImage (A) ----------
 echo ""
-echo "[5/6] Choose how to run Ultron:"
+echo "[6/7] Choose how to run Ultron:"
 echo "  B) Background service (systemd user service)"
 echo "  A) AppImage (portable executable)"
 echo ""
@@ -282,9 +335,9 @@ SERVICE
   fi
 fi
 
-# ---------- 6. Done ----------
+# ---------- 7. Done ----------
 echo ""
-echo "[6/6] All done!"
+echo "[7/7] All done!"
 echo ""
 echo "KDE-specific notes:"
 echo "  - Tray icon uses AppIndicator (libayatana-appindicator)."
