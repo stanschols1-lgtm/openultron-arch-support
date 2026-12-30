@@ -58,10 +58,10 @@ jobs:
           test -f "$HOME/.local/share/applications/ultron.desktop"
           echo "install-kde.sh OK"
 
-      - name: Run install-arch.sh with system packages (skip official installer)
+      - name: Run one-shot install.sh (system packages + KDE integration)
         env:
           CI: "1"
           SKIP_OFFICIAL_INSTALLER: "1"
         run: |
-          bash scripts/install/install-arch.sh --yes --skip-official
-          echo "install-arch.sh ran"
+          bash scripts/install/install.sh --yes --skip-official
+          echo "install.sh ran"
