@@ -16,11 +16,15 @@ cp "$DESKTOP_FILE" "$HOME/.local/share/applications/ultron.desktop"
 chmod +x "$HOME/.local/share/applications/ultron.desktop"
 echo "  -> .desktop file installed."
 
-# 2. Install the icon
+# 2. Install the icon (optional; skip if not present)
 ICON_DIR="$HOME/.local/share/icons/hicolor/512x512/apps"
 mkdir -p "$ICON_DIR"
-cp "$ICON_SRC" "$ICON_DIR/ultron.png"
-echo "  -> icon installed (512x512)."
+if [[ -f "$ICON_SRC" ]]; then
+  cp "$ICON_SRC" "$ICON_DIR/ultron.png"
+  echo "  -> icon installed (512x512)."
+else
+  echo "  -> icon not found at $ICON_SRC; skipping icon install."
+fi
 
 # 3. Refresh desktop database (optional)
 if command -v update-desktop-database >/dev/null 2>&1; then
